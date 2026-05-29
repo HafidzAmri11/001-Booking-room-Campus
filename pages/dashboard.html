@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UNPERBA — Dashboard</title>
+  <link rel="stylesheet" href="../css/main.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* ── Map canvas extras ── */
+    #mapInner { transition: none; }
+    .room-label { pointer-events:none; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .building-outline { cursor:pointer; transition: filter 0.15s; }
+    .building-outline:hover { filter: brightness(1.3); }
+    .facility-area { cursor: default; }
+  </style>
+</head>
+<body class="dashboard-body">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="topbar-logo" href="dashboard.html">
+      <div class="logo-icon" style="width:34px;height:34px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" viewBox="0 0 36 36" fill="none">
+          <rect x="4" y="4" width="12" height="12" rx="2" fill="var(--accent)"/>
+          <rect x="20" y="4" width="12" height="12" rx="2" fill="var(--accent)" opacity="0.6"/>
+          <rect x="4" y="20" width="12" height="12" rx="2" fill="var(--accent)" opacity="0.4"/>
+          <rect x="20" y="20" width="12" height="12" rx="2" fill="var(--accent)" opacity="0.8"/>
+        </svg>
+      </div>
+      <span class="logo-main">UNPERBA</span>
+    </a>
+    <div class="topbar-divider"></div>
+    <div class="breadcrumb">Smart Campus Space / <span id="pageTitle">Denah Kampus</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="user-badge" id="userBadge">
+      <div class="user-avatar" id="userAvatar">A</div>
+      <div class="user-info">
+        <span class="user-name" id="userName">Loading...</span>
+        <span class="user-role" id="userRoleText">-</span>
+      </div>
+      <span class="role-badge" id="roleBadge">-</span>
+    </div>
+    <div class="icon-btn" onclick="logout()" title="Keluar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<div class="main-layout">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <span class="nav-section-label">Menu Utama</span>
+    <a class="nav-item active" onclick="showPage('map')" href="#">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+      </svg>
+      Denah Kampus
+    </a>
+    <a class="nav-item" onclick="showPage('bookings')" href="#">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+      Peminjaman Saya
+    </a>
+    <div id="validatorNav" class="page-hidden">
+      <span class="nav-section-label">Validator</span>
+      <a class="nav-item" onclick="showPage('validator')" href="#">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        Resolusi Konflik
+        <span class="nav-badge" id="pendingBadge">0</span>
+      </a>
+    </div>
+    <div id="adminNav" class="page-hidden">
+      <span class="nav-section-label">Admin</span>
+      <a class="nav-item" onclick="showPage('admin')" href="#">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/>
+        </svg>
+        Kelola Ruangan
+      </a>
+    </div>
+  </nav>
+
+  <!-- PAGE CONTENT WRAPPER -->
+  <main class="page-content" id="mainContent">
+
+    <!-- ══════════════════════════════════════════════
+         PAGE: MAP
+    ══════════════════════════════════════════════ -->
+    <div id="page-map">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Denah Kampus UNPERBA</h1>
+          <p class="page-sub">Klik ruangan atau gedung untuk melihat detail & melakukan peminjaman</p>
+        </div>
+        <div class="status-legend">
+          <div class="legend-item"><div class="legend-dot dot-green"></div> Available</div>
+          <div class="legend-item"><div class="legend-dot dot-blue"></div> Terbatas</div>
+          <div class="legend-item"><div class="legend-dot dot-yellow"></div> Pending</div>
+          <div class="legend-item"><div class="legend-dot dot-red"></div> Digunakan</div>
+          <div class="legend-item"><div class="legend-dot dot-gray"></div> Maintenance</div>
+          <div class="legend-item" style="background:rgba(255,255,255,0.03);padding:2px 8px;border-radius:4px;border:1px solid var(--border)">
+            <div class="legend-dot dot-white"></div> Fasilitas Umum
+          </div>
+        </div>
+      </div>
+
+      <!-- Map -->
+      <div class="map-wrapper" style="height:560px;">
+        <div class="map-controls">
+          <div class="map-ctrl-btn" onclick="mapZoom(0.2)">+</div>
+          <div class="map-ctrl-btn" onclick="mapZoom(-0.2)">−</div>
+          <div class="map-ctrl-btn" onclick="mapReset()" title="Reset">⌂</div>
+        </div>
+        <div class="map-canvas" id="mapCanvas">
+          <div id="mapInner" class="map-inner">
+            <!-- SVG campus overview rendered by JS -->
+            <div id="campusSvgContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         PAGE: MY BOOKINGS
+    ══════════════════════════════════════════════ -->
+    <div id="page-bookings" class="page-hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Peminjaman Saya</h1>
+          <p class="page-sub">Riwayat dan status pengajuan peminjaman ruangan</p>
+        </div>
+      </div>
+      <div class="bookings-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID Tiket</th>
+              <th>Ruangan</th>
+              <th>Tujuan</th>
+              <th>Waktu Mulai</th>
+              <th>Waktu Selesai</th>
+              <th>Status</th>
+              <th>Catatan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="myBookingsBody">
+            <tr><td colspan="8" class="empty-state"><p>Belum ada peminjaman</p></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         PAGE: VALIDATOR
+    ══════════════════════════════════════════════ -->
+    <div id="page-validator" class="page-hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Dasbor Resolusi Konflik</h1>
+          <p class="page-sub">Kelola pengajuan peminjaman ruangan yang masuk</p>
+        </div>
+      </div>
+      <div class="stats-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:4px;">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--yellow-bg);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div><div class="stat-num" id="vPending">0</div><div class="stat-label">Pending</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--green-bg);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div><div class="stat-num" id="vApproved">0</div><div class="stat-label">Disetujui</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--red-bg);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </div>
+          <div><div class="stat-num" id="vRejected">0</div><div class="stat-label">Ditolak</div></div>
+        </div>
+      </div>
+      <div class="conflict-cards" id="conflictCardsContainer">
+        <div class="empty-state section-card"><p>Tidak ada pengajuan pending saat ini.</p></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         PAGE: ADMIN
+    ══════════════════════════════════════════════ -->
+    <div id="page-admin" class="page-hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Kelola Ruangan</h1>
+          <p class="page-sub">Atur status, kategori, dan informasi ruangan kampus</p>
+        </div>
+      </div>
+      <div class="admin-grid" style="grid-template-columns:1fr;">
+        <div class="admin-card">
+          <div class="admin-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 12h6M9 15h4"/>
+            </svg>
+            Master Data Ruangan
+          </div>
+          <div id="roomManageList"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROOM DETAIL PANEL (slide-in)
+══════════════════════════════════════════════ -->
+<div class="room-detail-panel" id="roomDetailPanel">
+  <div class="rdp-header">
+    <span class="rdp-title" id="rdpTitle">Detail Ruangan</span>
+    <div class="modal-close" onclick="closeRoomPanel()">✕</div>
+  </div>
+  <div class="rdp-body" id="rdpBody"></div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     BUILDING MODAL (gedung utama floor detail)
+══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="buildingModal">
+  <div class="modal-box" style="max-width:1000px;">
+    <div class="modal-header">
+      <span class="modal-title">Gedung Utama Kampus — Denah Lantai</span>
+      <div class="modal-close" onclick="closeBuildingModal()">✕</div>
+    </div>
+    <div class="modal-body" id="buildingModalBody"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     BOOKING FORM MODAL
+══════════════════════════════════════════════ -->
+<div class="modal-overlay booking-modal" id="bookingModal">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <span class="modal-title" id="bookingModalTitle">Form Peminjaman Ruangan</span>
+      <div class="modal-close" onclick="closeBookingModal()">✕</div>
+    </div>
+    <div class="modal-body">
+      <form class="booking-form" id="bookingForm">
+        <input type="hidden" id="bRoomId"/>
+        <div class="form-group">
+          <label>Ruangan</label>
+          <input type="text" id="bRoomName" readonly style="opacity:0.7;cursor:default;"/>
+        </div>
+        <div class="form-group">
+          <label>Tujuan / Nama Acara</label>
+          <textarea id="bTujuan" placeholder="Contoh: Rapat BEM, Seminar Kewirausahaan, dll..." required></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Waktu Mulai</label>
+            <input type="datetime-local" id="bMulai" required/>
+          </div>
+          <div class="form-group">
+            <label>Waktu Selesai</label>
+            <input type="datetime-local" id="bSelesai" required/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Estimasi Peserta</label>
+          <input type="number" id="bPeserta" placeholder="Jumlah orang..." min="1" required/>
+          <span class="form-hint" id="bKapasitasHint"></span>
+        </div>
+        <div class="form-group">
+          <label>Catatan Tambahan (opsional)</label>
+          <input type="text" id="bCatatan" placeholder="Kebutuhan tambahan, dll..."/>
+        </div>
+        <div id="bWarning" style="display:none;padding:10px 14px;border-radius:8px;background:var(--yellow-bg);border:1px solid rgba(234,179,8,0.3);color:var(--yellow);font-size:0.83rem;"></div>
+        <button type="submit" class="submit-booking-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          Kirim Pengajuan
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- REJECT MODAL -->
+<div class="modal-overlay" id="rejectModal">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header">
+      <span class="modal-title">Tolak Pengajuan</span>
+      <div class="modal-close" onclick="document.getElementById('rejectModal').classList.remove('open')">✕</div>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Alasan Penolakan</label>
+        <textarea id="rejectReason" placeholder="Berikan alasan penolakan..." style="min-height:80px;"></textarea>
+      </div>
+      <button class="booking-btn" onclick="submitReject()" style="margin-top:8px;">Konfirmasi Tolak</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/dashboard.js"></script>
+</body>
+</html>
